@@ -7,6 +7,7 @@
  *     Rede salva só com a chave derivada (64 hex): o QR leva a chave (Android aceita; iPhone pode não aceitar).
  *     0.2 (22/12): 🔑 do Brisa Senhas: a senha original guardada no cofre substitui a chave derivada no QR, se conferir
  *     (PBKDF2 da senha + nome da rede = chave salva); ela só fica na memória, como a chave.
+ *     0.3 (24/12): abas Texto/Link/Wi-Fi só com toque curto e parado (est_gesto_clique), como a lista de redes.
  *   - tocar no QR amplia (tela toda, branco); tocar de novo volta.
  * QR pela libqrencode (nível M, 8 bits/UTF-8). Leveza: sem temporizador; o QR é gerado só quando o texto muda.
  * Uso: qr [texto]   ·  Teste: QR_ESTADO=<arquivo> (estado + zonas; inclui o hash dos módulos, nunca a senha),
@@ -389,7 +390,9 @@ int main(int argc, char **argv) {
             if (alvo == -2) { alvo = -1; desenha(); continue; }
             int z = zona_em(e.xbutton.x, e.xbutton.y);
             int gclique = est_gesto_clique(&gst, &e.xbutton);   /* 23/12 (NO6): item da lista só com toque curto e parado */
-            if (!arrastou && alvo != -1 && (est_mt.aberto || (alvo >= Z_REDE && modo == M_WIFI ? gclique : z == alvo))) toque(est_mt.aberto ? z : alvo);
+            /* 24/12: as abas também só com toque curto e parado (o "soluço" no fim de uma rolagem da lista apertava a aba Texto) */
+            int protegido = (alvo >= Z_REDE && modo == M_WIFI) || (alvo >= Z_TEXTO && alvo <= Z_WIFI);
+            if (!arrastou && alvo != -1 && (est_mt.aberto || (protegido ? gclique && z == alvo : z == alvo))) toque(est_mt.aberto ? z : alvo);
             else if (!arrastou && alvo == -1) toque(-1);
             alvo = -1; arrastou = 0; desenha();
         }

@@ -2,7 +2,7 @@
 # brisa-qr — Brisa QR (C12, docs/28): QR code grande na tela para texto, link e Wi-Fi salvo (libqrencode).
 # 0.1 21/12/2026. qr-teste: teste automático no tablet (uinput; confere módulos e pixels; /tmp/qr-teste.txt). App da loja.
 ################################################################################
-BRISA_QR_VERSION = 0.2
+BRISA_QR_VERSION = 0.3
 BRISA_QR_SITE = $(BR2_EXTERNAL_AINOL_PATH)/package/brisa-qr/src
 BRISA_QR_SITE_METHOD = local
 BRISA_QR_LICENSE = GPL-3.0+

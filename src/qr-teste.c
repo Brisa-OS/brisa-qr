@@ -6,7 +6,7 @@
  * Passos: abas, digitar com acento, ✕, colar, link sem https, ampliar, redes salvas (wpa.conf de teste em /tmp:
  * senha com ";" escapado, rede aberta, rede só com a chave derivada), olho, senha nunca no estado nem gravada,
  * 🔑 do Senhas (0.2, 22/12: "senhas" de mentira no PATH; senha errada avisa, a certa vira a senha original no QR),
- * texto longo, CPU/RAM em repouso, instância única, SIGTERM, idioma en, retrato.
+ * abas e lista protegidas contra o toque no fim da rolagem (Q13b/Q13c), texto longo, CPU/RAM em repouso, instância única, SIGTERM, idioma en, retrato.
  * Relatório: /tmp/qr-teste.txt. Variáveis: QR_BIN (padrão "qr"), RETRATO=0, ESTACAO_IDIOMAS.
  */
 #include "teste-toque.h"
@@ -23,6 +23,11 @@ static void resposta(const char *t) { FILE *f = fopen(RESPOSTA, "w"); if (f) { f
 static int toca(int id) { int x, y; tt_est_le(); if (!tt_zona(id, &x, &y)) return 0; tt_toque(x, y); return 1; }
 /* Q13b: escolher uma rede não tem "voltar"; sair da aba Wi-Fi e voltar zera a escolha (rede=-1) */
 static void sai_wifi(void) { toca(1); tt_espera("modo", "texto", 1500); toca(3); tt_espera("modo", "wifi", 1500); }
+/* Q13c: o modo saiu do Wi-Fi? (volta para ele e espera a janela de emenda passar) */
+static int modo_mudou(void) {
+    tt_ms(400); tt_est_le(); if (!strcmp(tt_est("modo"), "wifi")) return 0;
+    toca(3); tt_espera("modo", "wifi", 1500); tt_ms(300); return 1;
+}
 static pid_t abre(const char *idioma, const char *arg) {
     char e1[400], e2[400], e3[64] = "ESTACAO_IDIOMA=pt";
     snprintf(e1, sizeof e1, "QR_ESTADO=%s", tt_estado); snprintf(e2, sizeof e2, "QR_WPA=%s", WPA);
@@ -119,7 +124,21 @@ static void roda(void) {
     r = alvos_pequenos(det, sizeof det);
     tt_passo("Q13", "Wi-Fi: alvos ≥ 44 px", r == 0, "%s", det);
     /* a partir da 2ª rede: o "soluço" do gesto aperta 40 px acima do item, e acima da 1ª rede estão as abas (Texto) */
-    tt_passo_fantasma("Q13b", "uma rede", 101, 116, "rede", "-1", sai_wifi, 1);   /* 23/12 (NO6): est_toque_eh_clique */
+    tt_passo_fantasma("Q13b", "uma rede", 100, 116, "rede", "-1", sai_wifi, 1);   /* 23/12 (NO6): est_toque_eh_clique */
+    /* Q13c (24/12): as abas também. O "soluço" sobre a 1ª rede apertava a aba Texto logo acima e trocava o modo */
+    { int ax, ay; tt_est_le();
+      if (!tt_zona(1, &ax, &ay)) tt_pula("Q13c", "rolar/segurar sobre as abas não troca o modo", "sem a zona da aba Texto");
+      else {
+          int n = tt_gestos_fantasma(ax, ay, modo_mudou, det, sizeof det);
+          tt_baixa(ax, ay + 90); tt_ms(40);   /* rolagem na lista que termina perto das abas + aperto curto na aba */
+          for (int i = 1; i <= 5; i++) { tt_move(ax, ay + 90 - 10 * i); tt_ms(20); }
+          tt_sobe(); tt_ms(60); tt_baixa(ax, ay); tt_ms(80); tt_sobe();
+          int s2 = modo_mudou();
+          toca(2); tt_ms(500); tt_est_le(); int link = !strcmp(tt_est("modo"), "link");
+          toca(3); tt_espera("modo", "wifi", 1500);
+          tt_passo("Q13c", "rolar/segurar sobre as abas não troca o modo; toque curto troca", n == 0 && s2 == 0 && link,
+                   "aba em (%d,%d): %s; rolagem + aperto na aba: %s; toque curto em Link: %s", ax, ay, det, s2 ? "TROCOU" : "não trocou", link ? "trocou" : "NÃO trocou");
+      } }
     toca(100); tt_espera("rede", "0", 1500); tt_ms(500);
     char esperado[300]; snprintf(esperado, sizeof esperado, "WIFI:T:WPA;S:Casa\\;teste;P:%s;;", SENHA_ESC);
     confere("Q14", "rede com senha: código WIFI:T:WPA (com ; escapado) confere", esperado);
