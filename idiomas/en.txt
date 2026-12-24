@@ -1,0 +1,20 @@
+# brisa-qr — catálogo "en" (texto em português<TAB>tradução)
+Código QR	QR code
+Texto	Text
+Link	Link
+Wi-Fi	Wi-Fi
+Toque e digite um texto	Tap and type some text
+Toque e digite o endereço	Tap and type the address
+Texto longo demais para um QR code.	Text too long for a QR code.
+Aponte a câmera do celular para o código. Toque nele para ampliar.	Point the phone camera at the code. Tap it to enlarge.
+O código aparece enquanto você digita.	The code appears as you type.
+Ex.: brisa.app/ajuda — o https:// entra sozinho.	E.g. brisa.app/help — https:// is added for you.
+Nenhuma rede Wi-Fi salva.	No saved Wi-Fi network.
+conectada	connected
+Rede aberta (sem senha)	Open network (no password)
+Senha:	Password:
+Salva só a chave derivada: Android lê; iPhone pode não ler.	Only the derived key is saved: Android reads it; iPhone may not.
+Escolha a rede para gerar o código.	Pick the network to make the code.
+Senha original (do Senhas): o iPhone também lê.	Original password (from Passwords): iPhones read it too.
+Salva só a chave derivada: Android lê; iPhone pode não ler. 🔑 = senha original do Senhas.	Only the derived key is saved: Android reads it; iPhone may not. 🔑 = original password from Passwords.
+A senha escolhida no Senhas não é a desta rede (o QR continua com a chave salva).	The password chosen in Passwords is not this network's (the QR keeps the saved key).

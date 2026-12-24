@@ -1,0 +1,10 @@
+config BR2_PACKAGE_BRISA_QR
+	bool "brisa-qr"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_XLIB_LIBXTST
+	select BR2_PACKAGE_XLIB_LIBXI
+	select BR2_PACKAGE_CAIRO
+	select BR2_PACKAGE_LIBQRENCODE
+	help
+	  Brisa QR: QR code grande para texto, link e Wi-Fi salvo (app da loja).
