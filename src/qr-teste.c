@@ -13,7 +13,7 @@
 #include <qrencode.h>
 #include <openssl/evp.h>
 
-static char BIN[300], WPA[300]; static pid_t app;
+static char BIN[300], WPA[300]; static pid_t app; static int H0;   /* altura da janela sem o teclado (Q1) */
 static char SENHA_CASA[40], SENHA_ESC[48];   /* aleatória a cada rodada ("minha senha;NNNNN"), ver Q19 */
 static char PSK_HEX[65];   /* chave derivada de SENHA_ESCR + "Escritório" (PBKDF2, como o wpa_passphrase) */
 static const char *SENHA_ESCR = "senha do escritorio 1";
@@ -85,6 +85,7 @@ static int estado_tem(const char *s) { tt_est_le_bruto(); return tt_est_buf && s
 static void roda(void) {
     char det[600];
     app = abre(NULL, NULL);
+    H0 = tt_est_int("H");
     tt_passo("Q1", "abre na aba Texto, sem código", !strcmp(tt_est("modo"), "texto") && tt_est_int("qr_largura") == 0, "modo=%s", tt_est("modo"));
     tt_calibra(tt_W / 2, tt_H - 30);
     tt_est_le(); int r = alvos_pequenos(det, sizeof det);
@@ -120,16 +121,32 @@ static void roda(void) {
     tt_passo("Q11", "ampliado usa a tela (lado ≥ 85% do menor lado) e o toque volta", as >= 0.85 * (tt_W < tt_H ? tt_W : tt_H) - 60 && tt_est_int("amplo") == 0, "lado=%.0f", as);
     /* Wi-Fi */
     toca(3); tt_espera("modo", "wifi", 1500); tt_est_le();
+    /* 24/12: no tablet o teclado (dock) às vezes ainda está saindo e a janela fica baixa: a lista encolhe e Q13–Q18 caíam */
+    /* O "teclado esconder" é ignorado nos 3 s depois de abrir (script teclado): o Enter logo depois de digitar um texto curto
+       deixa o teclado na tela com o app achando que fechou (conhecido). Sem isso, fecha pelo próprio script. */
+    int fechou_teclado = 0;
+    for (int i = 0; i < 40 && tt_est_int("H") < H0 - 4; i++) {
+        if (i == 12) { tt_roda_limpo("DISPLAY=:0 teclado fechar >/dev/null 2>&1"); fechou_teclado = 1; }
+        tt_ms(150); tt_est_le();
+    }
+    if (fechou_teclado) tt_anota("nota: o teclado continuava na tela depois do Enter (janela %s px de altura); fechado com \"teclado fechar\"\n", tt_est("H"));
     tt_passo("Q12", "Wi-Fi lista as redes salvas", tt_est_int("redes") == 3 && strstr(tt_est_buf, "rede 0 Casa;teste") && strstr(tt_est_buf, "rede 2 Escritório"), "redes=%s", tt_est("redes"));
     r = alvos_pequenos(det, sizeof det);
-    tt_passo("Q13", "Wi-Fi: alvos ≥ 44 px", r == 0, "%s", det);
+    tt_passo("Q13", "Wi-Fi: alvos ≥ 44 px", r == 0, "janela %sx%s (sem teclado: %d)%s", tt_est("W"), tt_est("H"), H0, det);
     /* a partir da 2ª rede: o "soluço" do gesto aperta 40 px acima do item, e acima da 1ª rede estão as abas (Texto) */
     tt_passo_fantasma("Q13b", "uma rede", 100, 116, "rede", "-1", sai_wifi, 1);   /* 23/12 (NO6): est_toque_eh_clique */
     /* Q13c (24/12): as abas também. O "soluço" sobre a 1ª rede apertava a aba Texto logo acima e trocava o modo */
     { int ax, ay; tt_est_le();
       if (!tt_zona(1, &ax, &ay)) tt_pula("Q13c", "rolar/segurar sobre as abas não troca o modo", "sem a zona da aba Texto");
       else {
-          int n = tt_gestos_fantasma(ax, ay, modo_mudou, det, sizeof det);
+          /* lado, diagonal e segurar como no tt_gestos_fantasma; o "soluço" dele aperta 40 px ACIMA do alvo, que aqui já é a
+             barra do sistema (fora da janela: a barra segura o ponteiro e o gesto seguinte se perdia no tablet) */
+          static const char *nm[] = {"lado 60 px", "diagonal 14 px", "segurar 600 ms"}; int n = 0; det[0] = 0;
+          for (int k = 0; k < 3; k++) {
+              if (k == 0) tt_desliza(ax - 30, ay, 60, 0, 200); else if (k == 1) tt_desliza(ax, ay, 10, 10, 160); else tt_segura(ax, ay, 600);
+              int a = modo_mudou(); n += a; size_t l = strlen(det); snprintf(det + l, sizeof det - l, "%s%s: %s", l ? "; " : "", nm[k], a ? "TROCOU" : "não trocou");
+          }
+          tt_ms(500);
           tt_baixa(ax, ay + 90); tt_ms(40);   /* rolagem na lista que termina perto das abas + aperto curto na aba */
           for (int i = 1; i <= 5; i++) { tt_move(ax, ay + 90 - 10 * i); tt_ms(20); }
           tt_sobe(); tt_ms(60); tt_baixa(ax, ay); tt_ms(80); tt_sobe();
@@ -137,7 +154,7 @@ static void roda(void) {
           toca(2); tt_ms(500); tt_est_le(); int link = !strcmp(tt_est("modo"), "link");
           toca(3); tt_espera("modo", "wifi", 1500);
           tt_passo("Q13c", "rolar/segurar sobre as abas não troca o modo; toque curto troca", n == 0 && s2 == 0 && link,
-                   "aba em (%d,%d): %s; rolagem + aperto na aba: %s; toque curto em Link: %s", ax, ay, det, s2 ? "TROCOU" : "não trocou", link ? "trocou" : "NÃO trocou");
+                   "janela %sx%s; aba em (%d,%d): %s; rolagem + aperto na aba: %s; toque curto em Link: %s", tt_est("W"), tt_est("H"), ax, ay, det, s2 ? "TROCOU" : "não trocou", link ? "trocou" : "NÃO trocou");
       } }
     toca(100); tt_espera("rede", "0", 1500); tt_ms(500);
     char esperado[300]; snprintf(esperado, sizeof esperado, "WIFI:T:WPA;S:Casa\\;teste;P:%s;;", SENHA_ESC);

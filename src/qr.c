@@ -152,7 +152,7 @@ static void zona_l(double x, double y, double w, double h, int id) {
 static void publica(void) {
     if (!tu_estado_abre("QR_ESTADO")) return;
     FILE *f = tu_est_f;
-    { int ox = 0, oy = 0; Window ch; XTranslateCoordinates(d, win, DefaultRootWindow(d), 0, 0, &ox, &oy, &ch); fprintf(f, "origem=%d %d\n", ox, oy); }
+    { int ox = 0, oy = 0; Window ch; if (d) XTranslateCoordinates(d, win, DefaultRootWindow(d), 0, 0, &ox, &oy, &ch); fprintf(f, "origem=%d %d\n", ox, oy); }
     fprintf(f, "W=%d\nH=%d\nmodo=%s\nfoco=%d\nteclado=%d\namplo=%d\nredes=%d\nrede=%d\nolho=%d\n", W, H,
             modo == M_TEXTO ? "texto" : modo == M_LINK ? "link" : "wifi", foco, teclado_vis, amplo, nredes, rede, olho);
     fprintf(f, "texto=%s\nlink=%s\nqr_ok=%d\nqr_largura=%d\nqr_hash=%lu\nqr_area=%.0f %.0f %.0f\nsenha_len=%d\nsenha_cofre=%d\naviso_chave=%s\n",
@@ -168,9 +168,9 @@ static void tela_cheia(int sim) {   /* ampliado = tela cheia (sem a barra do sis
     XSendEvent(d, DefaultRootWindow(d), False, SubstructureRedirectMask | SubstructureNotifyMask, &e); XFlush(d);
 }
 static void desenha(void) {
-    { static int cheio; if (amplo != cheio) { cheio = amplo; tela_cheia(amplo); } }
+    { static int cheio; if (amplo != cheio && d) { cheio = amplo; tela_cheia(amplo); } }
     if (!cr) return;
-    if (idioma_confere()) est_janela_app(d, win, _("Código QR"), "qr");
+    if (idioma_confere() && d) est_janela_app(d, win, _("Código QR"), "qr");
     cairo_push_group(cr); zonas_limpa(); tema_carrega(); est_fundo(cr, W, H);
     gera();
     if (amplo) {
@@ -185,7 +185,7 @@ static void desenha(void) {
             cairo_fill(cr); qx = ox; qy = oy; qs = m * q->width;
         }
         zona(0, 0, W, H, Z_AMPLO);
-        cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d); publica();
+        cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d); publica();
         return;
     }
     /* abas */
@@ -216,7 +216,7 @@ static void desenha(void) {
         if (!c[0] && !foco) { est_cor(cr, T.texto2, 0.8); est_texto(cr, modo == M_TEXTO ? _("Toque e digite um texto") : _("Toque e digite o endereço"), tx, y + fh / 2 + 6, 16, 0, 0, tw); }
         else {
             if (foco) est_mt_campo(cr, c, NULL, tx, y + fh / 2 + 6, 16, tw, y + 10, fh - 20);
-            est_cor(cr, T.texto, 1); double lw = est_texto(cr, c, tx, y + fh / 2 + 6, 16, 0, 0, tw);
+            est_cor(cr, T.texto, 1); EST_TEXTO_RESPONSIVO = 0; double lw = est_texto(cr, c, tx, y + fh / 2 + 6, 16, 0, 0, tw); EST_TEXTO_RESPONSIVO = 1;   /* campo: o est_mt_campo usa o mesmo desenho */
             if (foco && !est_mt.tudo) { est_cor(cr, T.destaque, 1); cairo_rectangle(cr, tx + lw + 2, y + 12, 2, fh - 24); cairo_fill(cr); }
         }
         zona(m, y, fw - (c[0] ? 44 : 0), fh, Z_CAMPO);
@@ -271,6 +271,7 @@ static void desenha(void) {
         cairo_restore(cr);
         /* senha */
         double sy = ly + lista_h + 6;
+        if (est_tlog_ok) est_tlog(cr, "⧉camada", 0, 0, 0, 0, 0, 0, 0);   /* F6: a lista acima é cortada (clip); o campo da senha fica fora dela */
         if (rede >= 0 && rede < nredes) {
             est_cartao(cr, m, sy, colw, 56, 0);
             if (redes[rede].aberta) { est_cor(cr, T.texto2, 1); est_texto(cr, _("Rede aberta (sem senha)"), m + 14, sy + 34, 15, 0, 0, colw - 28); }
@@ -294,7 +295,7 @@ static void desenha(void) {
     if (q) zona(qx0, qy0, lado, lado, Z_QR);
     else { est_cor(cr, "#90a4ae", 1); est_glifo(cr, modo == M_WIFI ? "wifi" : "grade", qx0 + lado / 2, qy0 + lado / 2, lado * 0.3, "#b0bec5", 1); }
     if (modo != M_WIFI) est_mt_desenha(cr, W, H);
-    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d);
+    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d);
     publica();
 }
 
@@ -345,7 +346,26 @@ static void tecla(XKeyEvent *k) {
 }
 
 static void ao_sinal(int s) { (void)s; sair = 1; }
+/* prévia sem X (F6, 24/12): QR_PNG=saida.png [QR_W/_H] [QR_TELA=0 texto|1 link vazio|2 Wi-Fi]; dados fixos */
+static int previa(const char *png) {
+    tema_carrega(); idioma_inicia("qr");
+    if (getenv("QR_W")) W = atoi(getenv("QR_W"));
+    if (getenv("QR_H")) H = atoi(getenv("QR_H"));
+    sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
+    int t = getenv("QR_TELA") ? atoi(getenv("QR_TELA")) : 0;
+    snprintf(campo[0], sizeof campo[0], "Reunião de fim de ano: sexta, 19h, na casa da Joana");
+    if (t == 1) modo = M_LINK;
+    else if (t == 2) {
+        modo = M_WIFI; nredes = 3; snprintf(redes[0].ssid, 128, "Brisa Convidados"); redes[0].hex = 1;
+        snprintf(redes[1].ssid, 128, "Casa da Vó Maria — 5 GHz"); snprintf(redes[2].ssid, 128, "Café"); redes[2].aberta = 1;
+        snprintf(conectada, sizeof conectada, "Brisa Convidados"); rede = 0;
+        snprintf(senha, sizeof senha, "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
+    }
+    desenha(); cairo_surface_write_to_png(sup, png); return 0;
+}
 int main(int argc, char **argv) {
+    EST_TEXTO_RESPONSIVO = 1;   /* F6 (24/12): rótulos com limite abreviam / "…" em vez de encolher sem fim */
+    if (getenv("QR_PNG")) return previa(getenv("QR_PNG"));
     if (!(d = XOpenDisplay(NULL))) { fprintf(stderr, "qr: sem DISPLAY\n"); return 1; }
     tema_carrega();
     if (est_unico(d, "qr", argc > 1)) return 0;
